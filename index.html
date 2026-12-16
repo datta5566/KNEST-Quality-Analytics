@@ -87,7 +87,6 @@ $("graphButton").addEventListener("click",()=>{if(!data.length){alert("Please up
 $("backFromGraphs").addEventListener("click",()=>{ $("graphsView").hidden=true;render();window.scrollTo({top:0,behavior:"smooth"})});
 $("advancedGraphButton").addEventListener("click",()=>{if(!data.length){alert("Please upload the PDI Excel file first.");return}$("advancedGraphsView").hidden=false;$("results").hidden=true;$("empty").hidden=true;renderAdvancedUnitQualityGraphs(filtered());$("advancedGraphsView").scrollIntoView({behavior:"smooth",block:"start"})});
 $("backFromAdvancedGraphs").addEventListener("click",()=>{$("advancedGraphsView").hidden=true;render();window.scrollTo({top:0,behavior:"smooth"})});
-["advancedGraphCategory","advancedGraphGroup","advancedGraphStyle","advancedGraphMeasure"].forEach(id=>$(id).addEventListener("change",()=>renderAdvancedUnitQualityGraphs(filtered())));
 function renderAdvancedUnitQualityGraphs(sourceRows){
 const cat=$("advancedGraphCategory").value||"All",rows=sourceRows.filter(r=>cat==="All"||r.type===cat),measure=$("advancedGraphMeasure").value||"qty",groupKey=$("advancedGraphGroup").value||"unit",style=$("advancedGraphStyle").value||"bar",metric=r=>measure==="records"?1:(Number(r.qty)||0);
 $("advancedGraphCount").textContent=rows.length.toLocaleString("en-IN")+" records";$("agTotalQty").textContent=rows.reduce((n,r)=>n+(Number(r.qty)||0),0).toLocaleString("en-IN");$("agRecords").textContent=rows.length.toLocaleString("en-IN");$("agUnits").textContent=new Set(rows.map(r=>r.unit||"Not Specified")).size.toLocaleString("en-IN");
