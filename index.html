@@ -84,6 +84,17 @@ $("exportReport").onclick=async()=>{
  const operations=group(a,r=>r.operation).map(([Operation,Quantity])=>({Operation,Quantity}));
  addRowsSheet("Operation Summary",operations);
  for(const t of cats){const z=a.filter(r=>r.type===t),defects=group(z,r=>r.reason).map(([Defect,Quantity])=>({Defect,Quantity,Records:z.filter(r=>r.reason===Defect).length,Units:new Set(z.filter(r=>r.reason===Defect).map(r=>r.unit)).size}));addRowsSheet("Defect - "+t,defects)}
+
+ const chartRows=[];
+ function pushChartData(chartName,list,category){list.forEach(([label,qty])=>chartRows.push({Chart:chartName,Category:category||"",Label:label,Quantity:qty}))}
+ pushChartData("Unit-wise Quantity",group(a,r=>r.unit),"All");
+ pushChartData("Month-wise Trend",group(a,r=>r.month).sort((x,y)=>x[0].localeCompare(y[0])),"All");
+ for(const t of cats){pushChartData(t+" Defect-wise",group(a.filter(r=>r.type===t),r=>r.reason),t)}
+ pushChartData("Operation-wise",group(a,r=>r.operation),"All");
+ pushChartData("Overall Defect-wise",group(a,r=>r.reason),"All");
+ pushChartData("Location-wise",group(a,r=>r.location),"All");
+ pushChartData("Date-wise",group(a,r=>r.date?r.date.toISOString().slice(0,10):"Date unavailable").sort((x,y)=>x[0].localeCompare(y[0])),"All");
+ let cd=wb.addWorksheet("Chart Data - Copy to System");cd.columns=[{header:"Chart",key:"Chart"},{header:"Category",key:"Category"},{header:"Label",key:"Label"},{header:"Quantity",key:"Quantity"}];cd.addRows(chartRows);format(cd);
  let graphSheet=wb.addWorksheet("Dashboard Graphs");graphSheet.getColumn(1).width=3;let row=1;
  const graphs=[["Unit-wise Quantity","unitChart"],["Month-wise Trend","monthChart"],["Unit Category Comparison","unitCategoryChart"],["Monthly Category Comparison","monthlyCategoryChart"],["Operation-wise Analysis","operationChart"],["Overall Defect Analysis","reasonChart"],["Location-wise Split","locationChart"],["Date-wise Trend","dateChart"],["Rejection Defect-wise","rejectionDefectChart"],["Rework Defect-wise","reworkDefectChart"],["Groove Defect-wise","grooveDefectChart"],["Site Rejection Defect-wise","siteDefectChart"]];
  for(const g of graphs){const cv=$(g[1]);if(!cv)continue;graphSheet.getCell(row,2).value=g[0];graphSheet.getCell(row,2).font={bold:true,size:13,color:{argb:"FF9F1728"}};row++;const image=wb.addImage({base64:cv.toDataURL("image/png"),extension:"png"});graphSheet.addImage(image,{tl:{col:1,row:row-1},br:{col:10,row:row+14}});row+=16}
