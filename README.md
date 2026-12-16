@@ -40,3 +40,7 @@ Open `index.html` in a modern browser, or enable GitHub Pages: Settings → Page
 - Chart.js and SheetJS are loaded from public CDNs; an internet connection is required.
 - PPM calculations require a reliable production / inspection quantity denominator. The dashboard does not invent one.
 - This is a separate project and does not modify the existing PDI dashboard.
+
+## Complete Excel presentation report
+
+The dashboard now includes separate defect-wise charts for Rejection, Rework, Groove, and Site Rejection. Use **Download Full Excel Report** to export the current filtered view as a multi-sheet workbook containing an executive summary, filtered records, unit/month/operation summaries, separate defect sheets, a copy-ready chart-data sheet, and embedded dashboard graph images. Use **Presentation / Print PDF** to open the browser print dialog and save the current dashboard as PDF.
