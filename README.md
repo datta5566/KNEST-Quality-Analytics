@@ -1,28 +1,42 @@
 # KNEST Quality Analytics
 
-A standalone browser-based quality analytics dashboard for manufacturing data.
+A standalone, browser-based quality analytics dashboard for the KNEST manufacturing quality registers.
 
-## Features
-- Separate Rejection, Rework, Groove and Overall views
-- Unit-wise quantity comparison and Top 10 units
-- Monthly, daily and defect-wise charts
-- Filters for year, month, unit and date range
-- Excel/CSV import (.xlsx, .xls, .csv)
-- Downloadable Excel input template
-- Export filtered rows to Excel
-- Responsive dark black/red management dashboard
+## Supported workbook
+The importer recognizes `REJECTION`, `REWORK`, `GROOVE`, and `Site rejection` sheets. It detects the header row, including the Site rejection register's lower header row. The `ALL` sheet is used only as a fallback when separate category registers are absent, preventing duplicate counting.
 
-## Data columns
-Recommended columns: `Date`, `Type`, `Unit`, `Defect`, `Qty`, `Production Qty`.
-The importer also recognizes common alternatives such as Unit No, Reason, Rejection Qty, Rework Qty and Groove Qty. If your workbook uses different headings or sheet layouts, upload it so the importer can be adapted to the real files.
+## Analysis filters
+Use any filter independently or combine several:
+- Year and month
+- Unit / manufacturing unit
+- Location / plant
+- Operation / process
+- Reason / defect
+- From date and to date
+- Item / part
+- IPO
+- Barcode
+- Project code / project name
 
-## Run
-Open `index.html` in a modern browser, or publish the repository using GitHub Pages (Settings → Pages → Deploy from a branch → main → / (root)).
+## Dashboard views and reports
+- Overall, Rejection, Rework, Groove and Site Rejection
+- Unit-wise quantity, month-wise trend, operation-wise analysis
+- Reason / defect-wise analysis, location-wise split and date-wise trend
+- Unit performance summary and detailed record explorer
+- Export filtered detail records or unit summary to Excel
 
-## Notes
-- Data is processed locally in the browser; it is not uploaded to a server.
-- Imported records are held in the current browser session and are cleared on refresh.
-- Chart.js and SheetJS are loaded from public CDNs, so an internet connection is required.
-- PPM and rejection-rate calculations are not enabled until the source files provide a consistent production/inspection denominator.
+## Data handling
+- Recognizes the source workbook's headings, including `WIDHT` as a source spelling for Width.
+- Trims unit/location values and normalizes common Inhouse/Outside case variations.
+- Reason and operation labels are displayed in uppercase; differently worded defect descriptions are not automatically merged.
+- Unusual years outside 2020–2035 and unreadable dates are flagged. Dates are not silently corrected; original rows remain available when no date filter is applied.
+- The dashboard does not modify the source workbook.
+- Data is processed in the browser and remains in the current browser session. Refreshing the page clears imported data.
 
-This is a separate project and does not modify the existing PDI dashboard.
+## Run / publish
+Open `index.html` in a modern browser, or enable GitHub Pages: Settings → Pages → Deploy from a branch → `main` → `/ (root)`.
+
+## Technical notes
+- Chart.js and SheetJS are loaded from public CDNs; an internet connection is required.
+- PPM calculations require a reliable production / inspection quantity denominator. The dashboard does not invent one.
+- This is a separate project and does not modify the existing PDI dashboard.
