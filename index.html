@@ -61,11 +61,14 @@ let excelRow=i+1,sr=cells[srIndex];
 if(sr===null||sr===undefined||String(sr).trim()===""){issue("Warning",allName,excelRow,"SR NO","Row ignored because SR NO is blank","");continue}
 let srKey=normKey(sr);if(seenSR.has(srKey))issue("Error",allName,excelRow,"SR NO","Duplicate SR NO; first seen at Excel row "+seenSR.get(srKey),sr);else seenSR.set(srKey,excelRow);
 let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
+let rawDate=dateIndex>=0?cells[dateIndex]:"",parsedDate=dateVal(rawDate),monthIndex=headers.findIndex(h=>key(h)==="month"),monthDate=monthIndex>=0?dateVal(cells[monthIndex]):null;
+if(monthDate){let day=null,monthPart=null,yearPart=null;if(rawDate instanceof Date&&!isNaN(rawDate)){day=rawDate.getDate();monthPart=rawDate.getMonth()+1;yearPart=rawDate.getFullYear()}else{let dm=String(rawDate??"").trim().match(/^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{2,4})$/);if(dm){day=+dm[1];monthPart=+dm[2];yearPart=+dm[3]}else{let compact=String(rawDate??"").trim().match(/^(\\d{1,2})(\\d{2})(\\d{4})$/);if(compact){day=+compact[1];monthPart=+compact[2];yearPart=+compact[3]}}}
+let inferredMonth=monthDate.getMonth()+1,inferredYear=monthDate.getFullYear();if(day&&day>=1&&day<=31&&inferredMonth>=1&&inferredMonth<=12){let candidate=new Date(inferredYear,inferredMonth-1,day);if(candidate.getFullYear()===inferredYear&&candidate.getMonth()===inferredMonth-1&&candidate.getDate()===day&&(!parsedDate||parsedDate.getFullYear()<2020||parsedDate.getFullYear()>2035||monthPart!==inferredMonth)){obj.DATE=candidate;issue("Info",allName,excelRow,"DATE","Date normalized using the Month column; please verify against the original source",String(rawDate));parsedDate=candidate}}}
 let qtyRaw=qtyIndex>=0?cells[qtyIndex]:"",qtyNum=Number(clean(qtyRaw).replace(/,/g,""));
 if(qtyIndex<0||clean(qtyRaw)==="")issue("Error",allName,excelRow,"QTY","Quantity is blank",qtyRaw);
 else if(!Number.isFinite(qtyNum)||qtyNum<=0)issue("Error",allName,excelRow,"QTY","Quantity must be a number greater than zero",qtyRaw);
-if(dateIndex>=0&&clean(cells[dateIndex])&&!dateVal(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date could not be read",cells[dateIndex]);
-if(dateIndex>=0&&!clean(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date is blank","");
+if(dateIndex>=0&&clean(cells[dateIndex])&&!dateVal(obj.DATE??cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date could not be read and Month column could not safely resolve it",cells[dateIndex]);
+if(dateIndex>=0&&!clean(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date is blank; Month column alone does not identify the exact day","");
 if(barcodeIndex>=0&&!clean(cells[barcodeIndex]))issue("Warning",allName,excelRow,"BARCODE","Barcode is blank","");
 if(unitIndex>=0&&!clean(cells[unitIndex]))issue("Warning",allName,excelRow,"UNIT","Unit is blank","");
 if(reasonIndex>=0&&!clean(cells[reasonIndex]))issue("Warning",allName,excelRow,"REASON","Reason is blank","");
