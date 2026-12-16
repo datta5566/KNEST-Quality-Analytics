@@ -11,6 +11,7 @@
 <div class="field"><label>Year</label><select id="year"><option value="">All Year</option></select></div><div class="field"><label>Month</label><select id="month"><option value="">All Month</option></select></div><div class="field"><label>Unit</label><select id="unit"><option value="">All Unit</option></select></div><div class="field"><label>Location</label><select id="location"><option value="">All Location</option></select></div><div class="field"><label>Operation</label><select id="operation"><option value="">All Operation</option></select></div><div class="field"><label>Reason</label><select id="reason"><option value="">All Reason</option></select></div><div class="field"><label>From Date</label><input id="from" type="date" placeholder="Search From Date"></div><div class="field"><label>To Date</label><input id="to" type="date" placeholder="Search To Date"></div><div class="field"><label>Item / Part</label><input id="item" type="search" placeholder="Search Item / Part"></div><div class="field"><label>IPO</label><input id="ipo" type="search" placeholder="Search IPO"></div><div class="field"><label>Barcode</label><input id="barcode" type="search" placeholder="Search Barcode"></div><div class="field"><label>Project / Plant</label><select id="project"><option value="">All Project / Plant</option></select></div>
 </div><div class="filteractions"><span class="hint">Filters combine together. Choose any one filter or multiple filters to drill down.</span><span class="hint" id="filterCount">0 matching rows</span></div></section>
 <div id="dateWarning" class="warning" hidden></div>
+<article class="panel" id="qualityPanel" style="margin:12px 0" hidden><div class="panelhead"><div><h3>Data Quality & Error Log</h3><p id="qualitySummary">Workbook validation results</p></div><button id="qualityExport">Export Error Log</button></div><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Sheet</th><th>Excel Row</th><th>Column / Field</th><th>Issue Found</th><th>Value</th></tr></thead><tbody id="qualityTable"></tbody></table></div></article>
 <section class="kpis"><div class="kpi red"><label>Selected Quantity</label><strong id="qty">0</strong><small id="typeLabel">All categories</small></div><div class="kpi"><label>Matching Quantity</label><strong id="rows">0</strong><small>QTY total from valid SR NO entries</small></div><div class="kpi"><label>Units / Mfg Units</label><strong id="units">0</strong><small>Unique units</small></div><div class="kpi"><label>Top Defect / Reason</label><strong id="topReason" style="font-size:15px">—</strong><small id="topReasonQty">—</small></div><div class="kpi green"><label>Unique Operations</label><strong id="ops">0</strong><small>In current selection</small></div></section>
 <div id="empty" class="panel empty">Import your password-free PDI workbook to start analysis.</div>
 <section id="results" hidden>
@@ -22,7 +23,7 @@
 <article class="panel"><div class="panelhead"><div><h3>Detailed Record Explorer</h3><p>Every matching record. Use search filters above, then export.</p></div><span class="tag" id="detailCount">0 rows</span></div><div class="tablewrap"><table><thead><tr><th>TYPE</th><th>MONTH</th><th>DATE</th><th>UNIT</th><th>LOCATION</th><th>OPERATION</th><th>REASON / DEFECT</th><th>QTY</th><th>ITEM</th><th>WIDTH</th><th>LENGTH</th><th>IPO</th><th>BARCODE</th><th>PROJECT</th></tr></thead><tbody id="detailTable"></tbody></table></div></article></section>
 <p class="muted" style="font-size:10px;line-height:1.6;margin-top:14px">Data integrity: original dates and labels are retained in imported records. Unusual date years are flagged, not silently corrected. The workbook's ALL sheet is used only as a fallback if separate category registers are not present, to avoid duplicate counting.</p></main><footer>KNEST QUALITY ANALYTICS · Browser-based processing · Data stays in this browser session</footer>
 <script>
-const $=id=>document.getElementById(id),monthNames=["January","February","March","April","May","June","July","August","September","October","November","December"];let data=[],kind="All",charts={};
+const $=id=>document.getElementById(id),monthNames=["January","February","March","April","May","June","July","August","September","October","November","December"];let data=[],kind="All",charts={},qualityIssues=[];
 const clean=v=>String(v??"").trim(),key=v=>clean(v).toLowerCase().replace(/[^a-z0-9]/g,"");
 function find(o,names){const es=Object.entries(o);for(const n of names){let x=es.find(([k])=>key(k)===key(n));if(x)return x[1]}for(const n of names){let x=es.find(([k])=>key(k).includes(key(n)));if(x)return x[1]}return ""}
 function dateVal(v){if(v instanceof Date&&!isNaN(v))return v;if(typeof v==="number"&&v>1000){let p=XLSX.SSF.parse_date_code(v);return p?new Date(p.y,p.m-1,p.d):null}let s=clean(v);if(!s)return null;let m=s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);if(m){let y=+m[3];if(y<100)y+=2000;return new Date(y,+m[2]-1,+m[1])}m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);let d=new Date(s);return isNaN(d)?null:d}
@@ -40,30 +41,44 @@ async function importFile(file){
 let wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
 let allName=wb.SheetNames.find(n=>key(n)==="all");
 if(!allName)throw new Error('Main "ALL" sheet not found. Please upload the original PDI workbook.');
-let categoryByKey=new Map();
+let issues=[],categoryByKey=new Map(),categoryRows=[];
+function issue(severity,sheet,row,field,message,value=""){issues.push({Severity:severity,Sheet:sheet,Excel_Row:row,Column_Field:field,Issue_Found:message,Value:String(value??"")})}
 function normKey(v){return clean(v).toUpperCase().replace(/\\s+/g,"")}
 function makeMatchKey(o){let barcode=normKey(find(o,["BARCODE"])),ipo=normKey(find(o,["IPO"]));if(barcode)return "B:"+barcode+"|I:"+ipo;return "F:"+[find(o,["DATE"]),find(o,["ITEM"]),find(o,["LENGTH"]),find(o,["REASON","DEFECT"]),find(o,["UNIT","PLANT"]),find(o,["QTY"])].map(normKey).join("|")}
 for(let sn of wb.SheetNames){
 let type=sheetType(sn);if(!type||type==="Site Rejection")continue;
 let aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
 if(!headers.some(h=>key(h)==="date"))continue;
-for(let i=hi+1;i<aoa.length;i++){let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});let mk=makeMatchKey(obj);if(!categoryByKey.has(mk))categoryByKey.set(mk,type)}
+for(let i=hi+1;i<aoa.length;i++){let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});let mk=makeMatchKey(obj);categoryRows.push({sheet:sn,row:i+1,type,mk});if(!categoryByKey.has(mk))categoryByKey.set(mk,type)}
 }
 let aoa=XLSX.utils.sheet_to_json(wb.Sheets[allName],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
-let srIndex=headers.findIndex(h=>key(h)==="srno");
+let srIndex=headers.findIndex(h=>key(h)==="srno"),qtyIndex=headers.findIndex(h=>key(h)==="qty"||key(h)==="quantity"),dateIndex=headers.findIndex(h=>key(h)==="date"),barcodeIndex=headers.findIndex(h=>key(h)==="barcode"),unitIndex=headers.findIndex(h=>key(h)==="unit"),reasonIndex=headers.findIndex(h=>key(h)==="reason"),opIndex=headers.findIndex(h=>key(h)==="operation");
 if(srIndex<0)throw new Error('ALL sheet does not contain an "SR NO" column.');
-let staged=[];
+let staged=[],seenSR=new Map(),validKeys=new Set();
 for(let i=hi+1;i<aoa.length;i++){
 let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;
-let sr=cells[srIndex];if(sr===null||sr===undefined||String(sr).trim()==="")continue;
+let excelRow=i+1,sr=cells[srIndex];
+if(sr===null||sr===undefined||String(sr).trim()===""){issue("Warning",allName,excelRow,"SR NO","Row ignored because SR NO is blank","");continue}
+let srKey=normKey(sr);if(seenSR.has(srKey))issue("Error",allName,excelRow,"SR NO","Duplicate SR NO; first seen at Excel row "+seenSR.get(srKey),sr);else seenSR.set(srKey,excelRow);
 let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
-let r=normalizeRow(obj,categoryByKey.get(makeMatchKey(obj))||"Unclassified");
-r.srNo=sr;
-staged.push(r);
+let qtyRaw=qtyIndex>=0?cells[qtyIndex]:"",qtyNum=Number(clean(qtyRaw).replace(/,/g,""));
+if(qtyIndex<0||clean(qtyRaw)==="")issue("Error",allName,excelRow,"QTY","Quantity is blank",qtyRaw);
+else if(!Number.isFinite(qtyNum)||qtyNum<=0)issue("Error",allName,excelRow,"QTY","Quantity must be a number greater than zero",qtyRaw);
+if(dateIndex>=0&&clean(cells[dateIndex])&&!dateVal(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date could not be read",cells[dateIndex]);
+if(dateIndex>=0&&!clean(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date is blank","");
+if(barcodeIndex>=0&&!clean(cells[barcodeIndex]))issue("Warning",allName,excelRow,"BARCODE","Barcode is blank","");
+if(unitIndex>=0&&!clean(cells[unitIndex]))issue("Warning",allName,excelRow,"UNIT","Unit is blank","");
+if(reasonIndex>=0&&!clean(cells[reasonIndex]))issue("Warning",allName,excelRow,"REASON","Reason is blank","");
+if(opIndex>=0&&!clean(cells[opIndex]))issue("Warning",allName,excelRow,"OPERATION","Operation is blank","");
+let mk=makeMatchKey(obj),r=normalizeRow(obj,categoryByKey.get(mk)||"Unclassified");r.srNo=sr;r.sourceSheet=allName;r.sourceRow=excelRow;staged.push(r);validKeys.add(mk);
 }
+for(const cr of categoryRows)if(!validKeys.has(cr.mk))issue("Warning",cr.sheet,cr.row,"BARCODE / IPO","Category row could not be matched to a valid ALL row","");
+qualityIssues=issues;
 return staged;
 }
-$("file").addEventListener("change",async e=>{for(const f of e.target.files){try{let rows=await importFile(f);data=data.concat(rows);console.log("Imported",f.name,rows.length)}catch(err){alert("Could not read "+f.name+": "+err.message)}}e.target.value="";populate();render()});
+$("file").addEventListener("change",async e=>{for(const f of e.target.files){try{let rows=await importFile(f);data=data.concat(rows);console.log("Imported",f.name,rows.length);renderQualityLog()}catch(err){alert("Could not read "+f.name+": "+err.message)}}e.target.value="";populate();render()});
+function renderQualityLog(){let p=$("qualityPanel");if(!p)return;p.hidden=!qualityIssues.length;$("qualitySummary").textContent=qualityIssues.length+" issue(s) found: "+qualityIssues.filter(x=>x.Severity==="Error").length+" error(s), "+qualityIssues.filter(x=>x.Severity==="Warning").length+" warning(s). Excel row numbers show exact locations.";$("qualityTable").innerHTML=qualityIssues.slice(0,2000).map(x=>"<tr><td>"+esc(x.Severity)+"</td><td>"+esc(x.Sheet)+"</td><td>"+esc(x.Excel_Row)+"</td><td>"+esc(x.Column_Field)+"</td><td>"+esc(x.Issue_Found)+"</td><td>"+esc(x.Value)+"</td></tr>").join("")||"<tr><td colspan=6>No issues found.</td></tr>"}
+$("qualityExport").onclick=()=>{if(!qualityIssues.length){alert("No data quality issues found.");return}let w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(qualityIssues),"Error Log");XLSX.writeFile(w,"KNEST_Data_Quality_Error_Log.xlsx")};
 function options(id,vals,label){let el=$(id),old=el.value;el.innerHTML='<option value="">All '+label+'</option>'+vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");if(vals.includes(old))el.value=old}
 function populate(){let valid=data.filter(r=>!r.badDate&&r.date);options("year",[...new Set(data.map(r=>r.month.slice(0,4)).filter(x=>x!=="Unkn"))].sort(),"Years");options("month",monthNames.map((m,i)=>String(i+1).padStart(2,"0")+" - "+m),"Months");options("unit",[...new Set(data.map(r=>r.unit).filter(x=>x!=="NOT SPECIFIED"))].sort(),"Units");options("location",[...new Set(data.map(r=>r.location))].sort(),"Locations");options("operation",[...new Set(data.map(r=>r.operation))].sort(),"Operations");options("reason",[...new Set(data.map(r=>r.reason))].sort(),"Reasons");options("project",[...new Set(data.map(r=>r.project).filter(Boolean))].sort(),"Projects")}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -73,7 +88,7 @@ function chart(id,labels,values,horizontal=false,type="bar"){if(charts[id])chart
 function multiChart(id,labels,datasets,horizontal=false){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type:"bar",data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?"y":"x",plugins:{legend:{display:true,labels:{color:"#cbd5e1",boxWidth:10,font:{size:10}}}},scales:{x:{stacked:false,grid:{color:"#26313e"},ticks:{color:"#9aa7b7",autoSkip:false,maxRotation:45,minRotation:0}},y:{stacked:false,beginAtZero:true,grid:{color:"#26313e"},ticks:{color:"#9aa7b7"}}}}})}
 const categoryDefs=[{name:"Rejection",color:"#f04452"},{name:"Rework",color:"#f59e0b"},{name:"Groove",color:"#38bdf8"},{name:"Site Rejection",color:"#a78bfa"}];
 function render(){let a=filtered(),sum=a.reduce((s,r)=>s+r.qty,0),units=group(a,r=>r.unit),reasons=group(a,r=>r.reason);$("loaded").textContent=data.length.toLocaleString()+" records loaded";$("filterCount").textContent=a.length.toLocaleString()+" matching rows";$("qty").textContent=sum.toLocaleString("en-IN");$("rows").textContent=sum.toLocaleString("en-IN");$("units").textContent=new Set(a.map(r=>r.unit)).size;$("ops").textContent=new Set(a.map(r=>r.operation)).size;$("topReason").textContent=reasons[0]?.[0]||"—";$("topReasonQty").textContent=reasons[0]?reasons[0][1].toLocaleString()+" qty":"No matching data";$("typeLabel").textContent=kind==="All"?"All quality categories":kind;
-let bad=data.filter(r=>r.badDate).length;let noDate=data.filter(r=>!r.date).length;$("dateWarning").hidden=!(bad||noDate);$("dateWarning").textContent="Data-quality notice: "+bad+" date(s) have unusual years (outside 2020–2035) and "+noDate+" row(s) have no readable date. Original rows are retained; date-based filters exclude undated rows. Please verify these entries in the source workbook.";
+renderQualityLog();let bad=data.filter(r=>r.badDate).length;let noDate=data.filter(r=>!r.date).length;$("dateWarning").hidden=!(bad||noDate);$("dateWarning").textContent="Data-quality notice: "+bad+" date(s) have unusual years (outside 2020–2035) and "+noDate+" row(s) have no readable date. Original rows are retained; date-based filters exclude undated rows. Please verify these entries in the source workbook.";
 $("empty").hidden=a.length>0;$("results").hidden=a.length===0;if(!a.length)return;
 chart("unitChart",units.slice(0,25).map(x=>x[0]),units.slice(0,25).map(x=>x[1]),true);let mm=group(a,r=>r.month).sort((x,y)=>x[0].localeCompare(y[0]));chart("monthChart",mm.map(x=>x[0]),mm.map(x=>x[1]),false,"line");
 let unitLabels=units.slice(0,20).map(x=>x[0]);
@@ -88,7 +103,7 @@ $("detailCount").textContent=a.length+" rows";$("detailTable").innerHTML=a.slice
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");kind=b.dataset.type;render()});
 ["year","month","unit","location","operation","reason","from","to","item","ipo","barcode","project"].forEach(id=>$(id).addEventListener("input",render));
 $("reset").onclick=()=>{["year","month","unit","location","operation","reason","from","to","item","ipo","barcode","project"].forEach(id=>$(id).value="");kind="All";document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.type==="All"));render()};
-$("clear").onclick=()=>{if(confirm("Clear imported workbook data from this browser session?")){data=[];populate();render()}};
+$("clear").onclick=()=>{if(confirm("Clear imported workbook data from this browser session?")){data=[];qualityIssues=[];renderQualityLog();populate();render()}};
 function exportRows(a,name){if(!a.length){alert("No data to export");return}let rows=a.map(r=>({Type:r.type,Month:r.month,Date:r.date?r.date.toISOString().slice(0,10):r.rawDate,Unit:r.unit,Location:r.location,Operation:r.operation,Reason:r.reason,Qty:r.qty,Item:r.item,Width:r.width,Length:r.length,IPO:r.ipo,Barcode:r.barcode,Project:r.project}));let w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(rows),"Filtered Data");XLSX.writeFile(w,name+".xlsx")}
 $("export").onclick=()=>exportRows(filtered(),"KNEST_Quality_Filtered_Report");$("printReport").onclick=()=>{if(!filtered().length){alert("Import data first");return}window.print()};
 $("exportReport").onclick=async()=>{
