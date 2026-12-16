@@ -11,7 +11,7 @@
 <div class="field"><label>Year</label><select id="year"><option value="">All Year</option></select></div><div class="field"><label>Month</label><select id="month"><option value="">All Month</option></select></div><div class="field"><label>Unit</label><select id="unit"><option value="">All Unit</option></select></div><div class="field"><label>Location</label><select id="location"><option value="">All Location</option></select></div><div class="field"><label>Operation</label><select id="operation"><option value="">All Operation</option></select></div><div class="field"><label>Reason</label><select id="reason"><option value="">All Reason</option></select></div><div class="field"><label>From Date</label><input id="from" type="date" placeholder="Search From Date"></div><div class="field"><label>To Date</label><input id="to" type="date" placeholder="Search To Date"></div><div class="field"><label>Item / Part</label><input id="item" type="search" placeholder="Search Item / Part"></div><div class="field"><label>IPO</label><input id="ipo" type="search" placeholder="Search IPO"></div><div class="field"><label>Barcode</label><input id="barcode" type="search" placeholder="Search Barcode"></div><div class="field"><label>Project / Plant</label><select id="project"><option value="">All Project / Plant</option></select></div>
 </div><div class="filteractions"><span class="hint">Filters combine together. Choose any one filter or multiple filters to drill down.</span><span class="hint" id="filterCount">0 matching rows</span></div></section>
 <div id="dateWarning" class="warning" hidden></div>
-<section class="kpis"><div class="kpi red"><label>Selected Quantity</label><strong id="qty">0</strong><small id="typeLabel">All categories</small></div><div class="kpi"><label>Matching Records</label><strong id="rows">0</strong><small>Individual data rows</small></div><div class="kpi"><label>Units / Mfg Units</label><strong id="units">0</strong><small>Unique units</small></div><div class="kpi"><label>Top Defect / Reason</label><strong id="topReason" style="font-size:15px">—</strong><small id="topReasonQty">—</small></div><div class="kpi green"><label>Unique Operations</label><strong id="ops">0</strong><small>In current selection</small></div></section>
+<section class="kpis"><div class="kpi red"><label>Selected Quantity</label><strong id="qty">0</strong><small id="typeLabel">All categories</small></div><div class="kpi"><label>Matching Records</label><strong id="rows">0</strong><small>Valid SR NO entries from ALL sheet</small></div><div class="kpi"><label>Units / Mfg Units</label><strong id="units">0</strong><small>Unique units</small></div><div class="kpi"><label>Top Defect / Reason</label><strong id="topReason" style="font-size:15px">—</strong><small id="topReasonQty">—</small></div><div class="kpi green"><label>Unique Operations</label><strong id="ops">0</strong><small>In current selection</small></div></section>
 <div id="empty" class="panel empty">Import your password-free PDI workbook to start analysis.</div>
 <section id="results" hidden>
 <div class="grid"><article class="panel"><div class="panelhead"><div><h3>Unit-wise Quantity</h3><p>All units ranked by selected quantity</p></div><span class="tag">UNIT</span></div><div class="chart"><canvas id="unitChart"></canvas></div></article><article class="panel"><div class="panelhead"><div><h3>Month-wise Trend</h3><p>Month selected from the workbook's Month field</p></div></div><div class="chart"><canvas id="monthChart"></canvas></div></article></div>
@@ -36,7 +36,33 @@ let op=clean(find(o,site?["CONTR. PROCESS","CONTR PROCESS","AREA"]:["OPERATION",
 let location=canonical(find(o,site?["PLANT","LOCATION"]:["LOCATION"]));
 return {type,month,date:dt,rawDate:clean(rawDate),badDate:!!dt&&(dt.getFullYear()<2020||dt.getFullYear()>2035),unit,location,operation:canonical(op),reason:reason.toUpperCase(),qty,item:clean(find(o,site?["RECEIVED ITEM","REQUIRED ITEM"]:["ITEM"])),width:clean(find(o,["WIDTH","WIDHT"])),length:clean(find(o,["LENGTH"])),ipo:clean(find(o,["IPO"])),barcode:clean(find(o,["BARCODE"])),project:clean(find(o,["PROJECT CODE","PROJECT NAME"]))}}
 function sheetType(s){let n=key(s);if(n==="rework")return"Rework";if(n==="groove")return"Groove";if(n==="rejection")return"Rejection";if(n==="siterejection")return"Site Rejection";return null}
-async function importFile(file){let wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});let staged=[],foundTypes=[];for(let sn of wb.SheetNames){let type=sheetType(sn);if(!type)continue;let aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true});let hi=detectHeader(aoa);let headers=aoa[hi]||[];if(!headers.some(h=>key(h)==="date"))continue;foundTypes.push(type);for(let i=hi+1;i<aoa.length;i++){let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});let r=normalizeRow(obj,type);if(r.qty>0)staged.push(r)}}if(!foundTypes.length){let aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames.find(s=>key(s)==="all")||wb.SheetNames[0]],{header:1,defval:""});let hi=detectHeader(aoa),headers=aoa[hi]||[];for(let i=hi+1;i<aoa.length;i++){let o={};headers.forEach((h,j)=>o[clean(h)]=aoa[i][j]);let r=normalizeRow(o,"Unclassified");if(r.qty>0)staged.push(r)}}return staged}
+async function importFile(file){
+let wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+let allName=wb.SheetNames.find(n=>key(n)==="all");
+if(!allName)throw new Error('Main "ALL" sheet not found. Please upload the original PDI workbook.');
+let categoryByKey=new Map();
+function normKey(v){return clean(v).toUpperCase().replace(/\\s+/g,"")}
+function makeMatchKey(o){let barcode=normKey(find(o,["BARCODE"])),ipo=normKey(find(o,["IPO"]));if(barcode)return "B:"+barcode+"|I:"+ipo;return "F:"+[find(o,["DATE"]),find(o,["ITEM"]),find(o,["LENGTH"]),find(o,["REASON","DEFECT"]),find(o,["UNIT","PLANT"]),find(o,["QTY"])].map(normKey).join("|")}
+for(let sn of wb.SheetNames){
+let type=sheetType(sn);if(!type||type==="Site Rejection")continue;
+let aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
+if(!headers.some(h=>key(h)==="date"))continue;
+for(let i=hi+1;i<aoa.length;i++){let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});let mk=makeMatchKey(obj);if(!categoryByKey.has(mk))categoryByKey.set(mk,type)}
+}
+let aoa=XLSX.utils.sheet_to_json(wb.Sheets[allName],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
+let srIndex=headers.findIndex(h=>key(h)==="srno");
+if(srIndex<0)throw new Error('ALL sheet does not contain an "SR NO" column.');
+let staged=[];
+for(let i=hi+1;i<aoa.length;i++){
+let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;
+let sr=cells[srIndex];if(sr===null||sr===undefined||String(sr).trim()==="")continue;
+let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
+let r=normalizeRow(obj,categoryByKey.get(makeMatchKey(obj))||"Unclassified");
+r.srNo=sr;
+staged.push(r);
+}
+return staged;
+}
 $("file").addEventListener("change",async e=>{for(const f of e.target.files){try{let rows=await importFile(f);data=data.concat(rows);console.log("Imported",f.name,rows.length)}catch(err){alert("Could not read "+f.name+": "+err.message)}}e.target.value="";populate();render()});
 function options(id,vals,label){let el=$(id),old=el.value;el.innerHTML='<option value="">All '+label+'</option>'+vals.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join("");if(vals.includes(old))el.value=old}
 function populate(){let valid=data.filter(r=>!r.badDate&&r.date);options("year",[...new Set(data.map(r=>r.month.slice(0,4)).filter(x=>x!=="Unkn"))].sort(),"Years");options("month",monthNames.map((m,i)=>String(i+1).padStart(2,"0")+" - "+m),"Months");options("unit",[...new Set(data.map(r=>r.unit).filter(x=>x!=="NOT SPECIFIED"))].sort(),"Units");options("location",[...new Set(data.map(r=>r.location))].sort(),"Locations");options("operation",[...new Set(data.map(r=>r.operation))].sort(),"Operations");options("reason",[...new Set(data.map(r=>r.reason))].sort(),"Reasons");options("project",[...new Set(data.map(r=>r.project).filter(Boolean))].sort(),"Projects")}
