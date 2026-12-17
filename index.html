@@ -63,7 +63,7 @@ let staged=[],seenSR=new Map(),validKeys=new Set();
 for(let i=hi+1;i<aoa.length;i++){
 let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;
 let excelRow=i+1,sr=cells[srIndex];
-if(sr===null||sr===undefined||String(sr).trim()===""){const hasBusinessData=cells.some((v,j)=>j!==srIndex&&v!==null&&v!==undefined&&String(v).trim()!=="");if(!hasBusinessData)continue;issue("Warning",allName,excelRow,"SR NO","Row ignored because SR NO is blank","");continue}
+if(sr===null||sr===undefined||String(sr).trim()==="")continue;
 let srKey=normKey(sr);if(seenSR.has(srKey))issue("Error",allName,excelRow,"SR NO","Duplicate SR NO; first seen at Excel row "+seenSR.get(srKey),sr);else seenSR.set(srKey,excelRow);
 let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
 let rawDate=dateIndex>=0?cells[dateIndex]:"",parsedDate=dateVal(rawDate),monthIndex=headers.findIndex(h=>key(h)==="month"),monthDate=monthIndex>=0?dateVal(cells[monthIndex]):null;
