@@ -47,14 +47,13 @@ if(typeof XLSX==="undefined")throw new Error("Excel reader library (SheetJS) did
 let wb;
 try{wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true})}
 catch(err){throw new Error("Excel file could not be opened. It may be password-protected, damaged, or an unsupported format. "+(err&&err.message||""))}
-const issues=[],rows=[],analysisRows=[];
+const issues=[],masterRows=[],categoryRows=[];
 function issue(severity,sheet,row,field,message,value=""){issues.push({Severity:severity,Sheet:sheet,Excel_Row:row,Column_Field:field,Issue_Found:message,Value:String(value??"")})}
-function rowsFromSheet(sheetName,type){
+function rowsFromSheet(sheetName,type,target){
 const ws=wb.Sheets[sheetName];if(!ws)return 0;
 const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
 const hi=detectHeader(matrix),headers=matrix[hi]||[],normalized=headers.map(key);
-const dateIndex=normalized.indexOf("date");
-const srIndex=normalized.indexOf("srno");
+const dateIndex=normalized.indexOf("date"),srIndex=normalized.indexOf("srno");
 if(dateIndex<0)throw new Error('Sheet "'+sheetName+'" header row not detected. DATE column is missing.');
 if(srIndex<0)issue("Warning",sheetName,hi+1,"SR NO","SR NO header not found; rows will be checked using available data.");
 let added=0;
@@ -73,50 +72,48 @@ record.qty=Number.isFinite(siteQty)&&siteQty>0?siteQty:1;
 if(!record.date)issue("Warning",sheetName,i+1,"DATE","Date could not be read; record retained.",find(obj,["DATE"]));
 if(!record.unit||record.unit==="Not Specified")issue("Warning",sheetName,i+1,"UNIT","Unit is blank or not recognized.",find(obj,["UNIT","MFG.UNIT","MFG UNIT"]));
 if(!record.reason||record.reason==="NOT SPECIFIED")issue("Warning",sheetName,i+1,"REASON","Defect / reason is blank.",find(obj,["REASON","DEFECT","ISSUE/REJECTION"]));
-rows.push(record);analysisRows.push({...record});added++;
+target.push(record);added++;
 }
 return added;
 }
-const categorySheets=wb.SheetNames.map(name=>({name,type:sheetType(name)})).filter(x=>x.type);
-if(categorySheets.length){
-for(const sh of categorySheets)rowsFromSheet(sh.name,sh.type);
-}else{
 const allName=wb.SheetNames.find(n=>key(n)==="all");
-if(!allName)throw new Error('No category sheets or "ALL" sheet found. Please select the original PDI workbook.');
-const count=rowsFromSheet(allName,"Unclassified");
-if(!count)throw new Error('The "ALL" sheet was found, but no records were detected. Check the header row and SR NO values.');
+if(!allName)throw new Error('The master "ALL" sheet is missing. Please select the complete PDI workbook.');
+const masterCount=rowsFromSheet(allName,"All",masterRows);
+if(!masterCount)throw new Error('The "ALL" sheet was found, but no master records were detected. Check its header row and SR NO values.');
+const categorySheets=wb.SheetNames.map(name=>({name,type:sheetType(name)})).filter(x=>x.type);
+const categorySummary=[];
+for(const sh of categorySheets){
+const before=categoryRows.length;
+rowsFromSheet(sh.name,sh.type,categoryRows);
+categorySummary.push({sheet:sh.name,type:sh.type,records:categoryRows.length-before});
 }
-if(!rows.length)throw new Error("Excel opened, but no data rows were imported. Please check that category sheets contain SR NO and DATE.");
 qualityIssues=issues;
-rows.advancedRows=analysisRows;
-console.info("[KNEST IMPORT]",{file:file.name,sheets:categorySheets.map(x=>x.name),records:rows.length,analysisRecords:analysisRows.length,issues:issues.length});
-return rows;
+console.info("[KNEST IMPORT]",{file:file.name,masterSheet:allName,masterRecords:masterRows.length,categories:categorySummary,categoryRecords:categoryRows.length,issues:issues.length});
+return {masterRows,categoryRows,categorySummary};
 }
 $("file").addEventListener("change",async e=>{
 const input=e.currentTarget,files=Array.from(input.files||[]);
 if(!files.length)return;
 const loader=$("importLoader"),loaderText=$("importLoaderText"),status=$("importStatus"),started=Date.now();
-let imported=0,failed=0,total=0,analysisTotal=0;
+let imported=0,failed=0,totalMaster=0,totalCategories=0;
 const setStatus=(msg)=>{status.textContent=msg;loaderText.textContent=msg};
 loader.classList.add("show");loader.setAttribute("aria-hidden","false");
 setStatus("Starting Excel import...");
 try{
 if(typeof XLSX==="undefined")throw new Error("Excel reader library did not load. Check internet/CDN access and refresh the page.");
 for(let i=0;i<files.length;i++){
-const file=files[i];
-const ext=(file.name.split(".").pop()||"").toLowerCase();
+const file=files[i],ext=(file.name.split(".").pop()||"").toLowerCase();
 if(!["xlsx","xls","csv"].includes(ext)){failed++;setStatus("Unsupported file: "+file.name+". Please select XLSX, XLS or CSV.");continue}
 if(file.size===0){failed++;setStatus("The selected file is empty: "+file.name);continue}
-setStatus("Reading "+file.name+" ("+(i+1)+" of "+files.length+")...");
+setStatus("Reading master ALL sheet and category sheets from "+file.name+" ("+(i+1)+" of "+files.length+")...");
 try{
-const rows=await importFile(file);
-if(!Array.isArray(rows)||rows.length===0)throw new Error('File was opened, but no valid records were found in the "ALL" sheet. Check the SR NO and header row.');
-data=data.concat(rows);
-const extra=rows.advancedRows||[];
-advancedData=advancedData.concat(extra);
-imported++;total+=rows.length;analysisTotal+=extra.length;
-console.info("[KNEST IMPORT SUCCESS]",{file:file.name,masterRecords:rows.length,analysisRecords:extra.length});
-setStatus("Imported "+file.name+": "+rows.length+" master records and "+extra.length+" analysis rows.");
+const result=await importFile(file);
+if(!result.masterRows.length)throw new Error('No master records found in the "ALL" sheet.');
+data=data.concat(result.masterRows);
+advancedData=advancedData.concat(result.categoryRows);
+imported++;totalMaster+=result.masterRows.length;totalCategories+=result.categoryRows.length;
+console.info("[KNEST IMPORT SUCCESS]",{file:file.name,masterRecords:result.masterRows.length,categoryRecords:result.categoryRows.length,categorySheets:result.categorySummary});
+setStatus("Read ALL: "+result.masterRows.length+" master records. Category sheets: "+result.categoryRows.length+" records.");
 renderQualityLog();
 }catch(err){
 failed++;console.error("[KNEST IMPORT FAILED]",file.name,err);
@@ -125,11 +122,8 @@ setStatus("Import failed: "+file.name+" — "+(err&&err.message?err.message:Stri
 }
 if(imported>0){
 populate();render();
-if(failed===0)setStatus("Import complete: "+imported+" file(s), "+total+" master records and "+analysisTotal+" analysis rows loaded.");
-else setStatus("Import partially complete: "+imported+" successful, "+failed+" failed; "+total+" master records loaded.");
-}else{
-setStatus("No records imported. "+failed+" file(s) failed. Read the status message and browser console.");
-}
+setStatus((failed===0?"Import complete: ":"Import partially complete: ")+imported+" file(s); ALL master records: "+totalMaster+"; category records (Rejection/Rework/Groove/Site Rejection): "+totalCategories+(failed?"; "+failed+" file(s) failed.":""));
+}else setStatus("No records imported. "+failed+" file(s) failed. Read the status message and browser console.");
 }catch(err){
 console.error("[KNEST IMPORT PROCESS ERROR]",err);
 setStatus("Import process error: "+(err&&err.message?err.message:String(err)));
@@ -141,7 +135,6 @@ if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
 loader.classList.remove("show");loader.setAttribute("aria-hidden","true");
 }
 });
-
 $("graphButton").addEventListener("click",()=>{if(!data.length){alert("Please upload the PDI Excel file first.");return}$("graphsView").hidden=false;$("results").hidden=true;$("empty").hidden=true;$("graphsView").scrollIntoView({behavior:"smooth",block:"start"});renderUnitQualityGraphs(filtered());renderGraphExplorer(filtered(),"pareto")});
 $("backFromGraphs").addEventListener("click",()=>{ $("graphsView").hidden=true;render();window.scrollTo({top:0,behavior:"smooth"})});
 document.querySelectorAll(".graph-type").forEach(b=>b.addEventListener("click",()=>renderGraphExplorer(filtered(),b.dataset.graphType)));
@@ -199,14 +192,14 @@ function options(id,vals,label){let el=$(id),old=el.value;el.innerHTML='<option 
 function populate(){let valid=data.filter(r=>!r.badDate&&r.date);options("year",[...new Set(data.map(r=>r.month.slice(0,4)).filter(x=>x!=="Unkn"))].sort(),"Years");options("month",monthNames.map((m,i)=>String(i+1).padStart(2,"0")+" - "+m),"Months");options("unit",[...new Set(data.map(r=>r.unit).filter(x=>x!=="NOT SPECIFIED"))].sort(),"Units");options("location",[...new Set(data.map(r=>r.location))].sort(),"Locations");options("operation",[...new Set(data.map(r=>r.operation))].sort(),"Operations");options("reason",[...new Set(data.map(r=>r.reason))].sort(),"Reasons");options("project",[...new Set(data.map(r=>r.project).filter(Boolean))].sort(),"Projects")}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function applyDashboardFilters(source){return source.filter(r=>(kind==="All"||r.type===kind)&&(!$("year").value||r.month.slice(0,4)===$("year").value)&&(!$("month").value||r.month.slice(5,7)===$("month").value.slice(0,2))&&(!$("unit").value||r.unit===$("unit").value)&&(!$("location").value||r.location===$("location").value)&&(!$("operation").value||r.operation===$("operation").value)&&(!$("reason").value||r.reason===$("reason").value)&&(!$("project").value||r.project===$("project").value)&&(!$("from").value||r.date&&r.date>=new Date($("from").value+"T00:00:00"))&&(!$("to").value||r.date&&r.date<=new Date($("to").value+"T23:59:59"))&&(!$("item").value||String(r.item||"").toLowerCase().includes($("item").value.toLowerCase()))&&(!$("ipo").value||String(r.ipo||"").includes($("ipo").value))&&(!$("barcode").value||String(r.barcode||"").includes($("barcode").value)))}
-function filtered(){return applyDashboardFilters(data)}
+function filtered(){return applyDashboardFilters(kind==="All"?data:advancedData)}
 function filteredAdvanced(){return applyDashboardFilters(advancedData)}
 function group(a,fn){let m=new Map();a.forEach(r=>{let k=fn(r)||"Not Specified";m.set(k,(m.get(k)||0)+r.qty)});return [...m].sort((a,b)=>b[1]-a[1])}
 Chart.register({id:"knestValueLabels",afterDatasetsDraw(c){if(!["graphRejection","graphRework","graphGroove"].includes(c.canvas.id))return;const ctx=c.ctx,meta=c.getDatasetMeta(0);ctx.save();ctx.font="bold 12px Arial";ctx.fillStyle="#f8fafc";ctx.textAlign="center";ctx.textBaseline="bottom";meta.data.forEach((bar,i)=>{const v=c.data.datasets[0].data[i];if(Number(v)>0)ctx.fillText(Number(v).toLocaleString("en-IN"),bar.x,bar.y-6)});ctx.restore()}});
 function chart(id,labels,values,horizontal=false,type="bar"){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type,data:{labels,datasets:[{data:values,backgroundColor:type==="line"?"rgba(240,68,82,.18)":"rgba(240,68,82,.78)",borderColor:"#f04452",borderWidth:2,borderRadius:4,fill:type==="line",tension:.3,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?"y":"x",layout:{padding:{top:22}},plugins:{legend:{display:false}},scales:{x:{grid:{color:"#26313e"},ticks:{color:"#9aa7b7",autoSkip:false,maxRotation:45,minRotation:0}},y:{beginAtZero:true,grid:{color:"#26313e"},ticks:{color:"#9aa7b7"}}}}})}
 function multiChart(id,labels,datasets,horizontal=false){if(charts[id])charts[id].destroy();charts[id]=new Chart($(id),{type:"bar",data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?"y":"x",plugins:{legend:{display:true,labels:{color:"#cbd5e1",boxWidth:10,font:{size:10}}}},scales:{x:{stacked:false,grid:{color:"#26313e"},ticks:{color:"#9aa7b7",autoSkip:false,maxRotation:45,minRotation:0}},y:{stacked:false,beginAtZero:true,grid:{color:"#26313e"},ticks:{color:"#9aa7b7"}}}}})}
 const categoryDefs=[{name:"Rejection",color:"#f04452"},{name:"Rework",color:"#f59e0b"},{name:"Groove",color:"#38bdf8"},{name:"Site Rejection",color:"#a78bfa"}];
-function render(){let a=filtered(),sum=a.reduce((s,r)=>s+r.qty,0),units=group(a,r=>r.unit),reasons=group(a,r=>r.reason);$("loaded").textContent=data.length.toLocaleString()+" records loaded";$("filterCount").textContent=a.length.toLocaleString()+" matching rows";$("qty").textContent=sum.toLocaleString("en-IN");$("rows").textContent=sum.toLocaleString("en-IN");$("units").textContent=new Set(a.map(r=>r.unit)).size;$("ops").textContent=new Set(a.map(r=>r.operation)).size;$("topReason").textContent=reasons[0]?.[0]||"—";$("topReasonQty").textContent=reasons[0]?reasons[0][1].toLocaleString()+" qty":"No matching data";$("typeLabel").textContent=kind==="All"?"All quality categories":kind;
+function render(){let a=filtered(),sum=a.reduce((s,r)=>s+r.qty,0),units=group(a,r=>r.unit),reasons=group(a,r=>r.reason);$("loaded").textContent=data.length.toLocaleString()+" ALL records · "+advancedData.length.toLocaleString()+" category records";$("filterCount").textContent=a.length.toLocaleString()+" matching rows";$("qty").textContent=sum.toLocaleString("en-IN");$("rows").textContent=sum.toLocaleString("en-IN");$("units").textContent=new Set(a.map(r=>r.unit)).size;$("ops").textContent=new Set(a.map(r=>r.operation)).size;$("topReason").textContent=reasons[0]?.[0]||"—";$("topReasonQty").textContent=reasons[0]?reasons[0][1].toLocaleString()+" qty":"No matching data";$("typeLabel").textContent=kind==="All"?"All quality categories":kind;
 renderQualityLog();if(!$("graphsView").hidden){renderUnitQualityGraphs(filtered());renderGraphExplorer(filtered())}if(!$("advancedGraphsView").hidden)renderAdvancedUnitQualityGraphs(filteredAdvanced());let bad=data.filter(r=>r.badDate).length;let noDate=data.filter(r=>!r.date).length;$("dateWarning").hidden=!(bad||noDate);$("dateWarning").textContent="Data-quality notice: "+bad+" date(s) have unusual years (outside 2020–2035) and "+noDate+" row(s) have no readable date. Original rows are retained; date-based filters exclude undated rows. Please verify these entries in the source workbook.";
 $("empty").hidden=a.length>0;$("results").hidden=a.length===0;if(!a.length)return;
 chart("unitChart",units.slice(0,25).map(x=>x[0]),units.slice(0,25).map(x=>x[1]),true);let mm=group(a,r=>r.month).sort((x,y)=>x[0].localeCompare(y[0]));chart("monthChart",mm.map(x=>x[0]),mm.map(x=>x[1]),false,"line");
