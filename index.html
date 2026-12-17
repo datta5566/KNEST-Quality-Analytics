@@ -42,7 +42,7 @@ let location=canonical(find(o,site?["PLANT","LOCATION"]:["LOCATION"]));
 return {type,month,date:dt,rawDate:clean(rawDate),badDate:!!dt&&(dt.getFullYear()<2020||dt.getFullYear()>2035),unit,location,operation:canonical(op),reason:reason.toUpperCase(),qty,item:clean(find(o,site?["RECEIVED ITEM","REQUIRED ITEM"]:["ITEM"])),width:clean(find(o,["WIDTH","WIDHT"])),length:clean(find(o,["LENGTH"])),ipo:clean(find(o,["IPO"])),barcode:clean(find(o,["BARCODE"])),project:clean(find(o,["PROJECT CODE","PROJECT NAME"]))}}
 function sheetType(s){let n=key(s);if(n==="rework")return"Rework";if(n==="groove")return"Groove";if(n==="rejection")return"Rejection";if(n==="siterejection")return"Site Rejection";return null}
 async function importFile(file){
-const enteredPassword=$("excelPassword")?.value||"";if(enteredPassword)throw new Error("Password field is ready, but password-protected Excel decryption is not enabled in this version. Please use an unprotected copy for now.");let wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+const enteredPassword=$("excelPassword")?.value||"";let wb;try{wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true,password:enteredPassword||undefined})}catch(readError){if(enteredPassword)throw new Error("Excel password could not unlock this file in the current browser reader. Try an unprotected copy; the password is not saved.");throw readError}
 let allName=wb.SheetNames.find(n=>key(n)==="all");
 if(!allName)throw new Error('Main "ALL" sheet not found. Please upload the original PDI workbook.');
 let issues=[],categoryByKey=new Map(),categoryRows=[],advancedRows=[];
