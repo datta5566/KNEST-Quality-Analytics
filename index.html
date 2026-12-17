@@ -43,47 +43,54 @@ let location=canonical(find(o,site?["PLANT","LOCATION"]:["LOCATION"]));
 return {type,month,date:dt,rawDate:clean(rawDate),badDate:!!dt&&(dt.getFullYear()<2020||dt.getFullYear()>2035),unit,location,operation:canonical(op),reason:reason.toUpperCase(),qty,item:clean(find(o,site?["RECEIVED ITEM","REQUIRED ITEM"]:["ITEM"])),width:clean(find(o,["WIDTH","WIDHT"])),length:clean(find(o,["LENGTH"])),ipo:clean(find(o,["IPO"])),barcode:clean(find(o,["BARCODE"])),project:clean(find(o,["PROJECT CODE","PROJECT NAME"]))}}
 function sheetType(s){let n=key(s);if(n==="rework")return"Rework";if(n==="groove")return"Groove";if(n==="rejection")return"Rejection";if(n==="siterejection")return"Site Rejection";return null}
 async function importFile(file){
-let wb;try{wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true})}catch(readError){throw new Error("Excel file could not be opened. Please check that it is a valid, unprotected Excel workbook. "+(readError?.message||""))}
-let allName=wb.SheetNames.find(n=>key(n)==="all");
-if(!allName)throw new Error('Main "ALL" sheet not found. Please upload the original PDI workbook.');
-let issues=[],categoryByKey=new Map(),categoryRows=[],advancedRows=[];
+if(typeof XLSX==="undefined")throw new Error("Excel reader library (SheetJS) did not load. Check internet connection and refresh the page.");
+let wb;
+try{wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true})}
+catch(err){throw new Error("Excel file could not be opened. It may be password-protected, damaged, or an unsupported format. "+(err&&err.message||""))}
+const issues=[],rows=[],analysisRows=[];
 function issue(severity,sheet,row,field,message,value=""){issues.push({Severity:severity,Sheet:sheet,Excel_Row:row,Column_Field:field,Issue_Found:message,Value:String(value??"")})}
-function normKey(v){return clean(v).toUpperCase().replace(/\s+/g,"")}
-function makeMatchKey(o){let barcode=normKey(find(o,["BARCODE"])),ipo=normKey(find(o,["IPO"]));if(barcode)return "B:"+barcode+"|I:"+ipo;return "F:"+[find(o,["DATE"]),find(o,["ITEM"]),find(o,["LENGTH"]),find(o,["REASON","DEFECT"]),find(o,["UNIT","PLANT"]),find(o,["QTY"])].map(normKey).join("|")}
-for(let sn of wb.SheetNames){
-let type=sheetType(sn);if(!type)continue;
-let aoa=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
-if(!headers.some(h=>key(h)==="date"))continue;
-for(let i=hi+1;i<aoa.length;i++){let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});let mk=makeMatchKey(obj);if(type!=="Site Rejection"){categoryRows.push({sheet:sn,row:i+1,type,mk});if(!categoryByKey.has(mk))categoryByKey.set(mk,type)}let ar=normalizeRow(obj,type);if(type==="Site Rejection")ar.qty=1;ar.sourceSheet=sn;ar.sourceRow=i+1;advancedRows.push(ar)}
+function rowsFromSheet(sheetName,type){
+const ws=wb.Sheets[sheetName];if(!ws)return 0;
+const matrix=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});
+const hi=detectHeader(matrix),headers=matrix[hi]||[],normalized=headers.map(key);
+const dateIndex=normalized.indexOf("date");
+const srIndex=normalized.indexOf("srno");
+if(dateIndex<0)throw new Error('Sheet "'+sheetName+'" header row not detected. DATE column is missing.');
+if(srIndex<0)issue("Warning",sheetName,hi+1,"SR NO","SR NO header not found; rows will be checked using available data.");
+let added=0;
+for(let i=hi+1;i<matrix.length;i++){
+const cells=matrix[i]||[];
+if(cells.every(v=>v===null||v===undefined||String(v).trim()===""))continue;
+const obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
+const sr=srIndex>=0?cells[srIndex]:"";
+if(srIndex>=0&&(sr===null||sr===undefined||String(sr).trim()===""))continue;
+const record=normalizeRow(obj,type);
+record.srNo=sr;record.sourceSheet=sheetName;record.sourceRow=i+1;
+if(type==="Site Rejection"){
+const siteQty=Number(clean(find(obj,["QTY","QUANTITY","ISSUE QTY"])).replace(/,/g,""));
+record.qty=Number.isFinite(siteQty)&&siteQty>0?siteQty:1;
 }
-let aoa=XLSX.utils.sheet_to_json(wb.Sheets[allName],{header:1,defval:"",raw:true}),hi=detectHeader(aoa),headers=aoa[hi]||[];
-let srIndex=headers.findIndex(h=>key(h)==="srno"),qtyIndex=headers.findIndex(h=>key(h)==="qty"||key(h)==="quantity"),dateIndex=headers.findIndex(h=>key(h)==="date"),barcodeIndex=headers.findIndex(h=>key(h)==="barcode"),unitIndex=headers.findIndex(h=>key(h)==="unit"),reasonIndex=headers.findIndex(h=>key(h)==="reason"),opIndex=headers.findIndex(h=>key(h)==="operation");
-if(srIndex<0)throw new Error('ALL sheet does not contain an "SR NO" column.');
-let staged=[],seenSR=new Map(),validKeys=new Set();
-for(let i=hi+1;i<aoa.length;i++){
-let cells=aoa[i];if(!cells||cells.every(v=>v===""||v==null))continue;
-let excelRow=i+1,sr=cells[srIndex];
-if(sr===null||sr===undefined||String(sr).trim()==="")continue;
-let srKey=normKey(sr);if(seenSR.has(srKey))issue("Error",allName,excelRow,"SR NO","Duplicate SR NO; first seen at Excel row "+seenSR.get(srKey),sr);else seenSR.set(srKey,excelRow);
-let obj={};headers.forEach((h,j)=>{if(clean(h))obj[clean(h)]=cells[j]});
-let rawDate=dateIndex>=0?cells[dateIndex]:"",parsedDate=dateVal(rawDate),monthIndex=headers.findIndex(h=>key(h)==="month"),monthDate=monthIndex>=0?dateVal(cells[monthIndex]):null;
-if(monthDate){let day=null,monthPart=null,yearPart=null;if(rawDate instanceof Date&&!isNaN(rawDate)){day=rawDate.getDate();monthPart=rawDate.getMonth()+1;yearPart=rawDate.getFullYear()}else{let dm=String(rawDate??"").trim().match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);if(dm){day=+dm[1];monthPart=+dm[2];yearPart=+dm[3]}else{let compact=String(rawDate??"").trim().match(/^(\d{1,2})(\d{2})(\d{4})$/);if(compact){day=+compact[1];monthPart=+compact[2];yearPart=+compact[3]}}}
-let inferredMonth=monthDate.getMonth()+1,inferredYear=monthDate.getFullYear();if(day&&day>=1&&day<=31&&inferredMonth>=1&&inferredMonth<=12){let candidate=new Date(inferredYear,inferredMonth-1,day);if(candidate.getFullYear()===inferredYear&&candidate.getMonth()===inferredMonth-1&&candidate.getDate()===day&&(!parsedDate||parsedDate.getFullYear()<2020||parsedDate.getFullYear()>2035||monthPart!==inferredMonth)){obj.DATE=candidate;issue("Info",allName,excelRow,"DATE","Date normalized using the Month column; please verify against the original source",String(rawDate));parsedDate=candidate}}}
-let qtyRaw=qtyIndex>=0?cells[qtyIndex]:"",qtyNum=Number(clean(qtyRaw).replace(/,/g,""));
-if(qtyIndex<0||clean(qtyRaw)==="")issue("Error",allName,excelRow,"QTY","Quantity is blank",qtyRaw);
-else if(!Number.isFinite(qtyNum)||qtyNum<=0)issue("Error",allName,excelRow,"QTY","Quantity must be a number greater than zero",qtyRaw);
-if(dateIndex>=0&&clean(cells[dateIndex])&&!dateVal(obj.DATE??cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date could not be read and Month column could not safely resolve it",cells[dateIndex]);
-if(dateIndex>=0&&!clean(cells[dateIndex]))issue("Warning",allName,excelRow,"DATE","Date is blank; Month column alone does not identify the exact day","");
-if(barcodeIndex>=0&&!clean(cells[barcodeIndex]))issue("Warning",allName,excelRow,"BARCODE","Barcode is blank","");
-if(unitIndex>=0&&!clean(cells[unitIndex]))issue("Warning",allName,excelRow,"UNIT","Unit is blank","");
-if(reasonIndex>=0&&!clean(cells[reasonIndex]))issue("Warning",allName,excelRow,"REASON","Reason is blank","");
-if(opIndex>=0&&!clean(cells[opIndex]))issue("Warning",allName,excelRow,"OPERATION","Operation is blank","");
-let mk=makeMatchKey(obj),r=normalizeRow(obj,categoryByKey.get(mk)||"Unclassified");r.srNo=sr;r.sourceSheet=allName;r.sourceRow=excelRow;staged.push(r);validKeys.add(mk);
+if(!record.date)issue("Warning",sheetName,i+1,"DATE","Date could not be read; record retained.",find(obj,["DATE"]));
+if(!record.unit||record.unit==="Not Specified")issue("Warning",sheetName,i+1,"UNIT","Unit is blank or not recognized.",find(obj,["UNIT","MFG.UNIT","MFG UNIT"]));
+if(!record.reason||record.reason==="NOT SPECIFIED")issue("Warning",sheetName,i+1,"REASON","Defect / reason is blank.",find(obj,["REASON","DEFECT","ISSUE/REJECTION"]));
+rows.push(record);analysisRows.push({...record});added++;
 }
-for(const cr of categoryRows)if(!validKeys.has(cr.mk))issue("Info",cr.sheet,cr.row,"BARCODE / IPO","Category row could not be linked to a valid ALL row; kept out of master totals","");
+return added;
+}
+const categorySheets=wb.SheetNames.map(name=>({name,type:sheetType(name)})).filter(x=>x.type);
+if(categorySheets.length){
+for(const sh of categorySheets)rowsFromSheet(sh.name,sh.type);
+}else{
+const allName=wb.SheetNames.find(n=>key(n)==="all");
+if(!allName)throw new Error('No category sheets or "ALL" sheet found. Please select the original PDI workbook.');
+const count=rowsFromSheet(allName,"Unclassified");
+if(!count)throw new Error('The "ALL" sheet was found, but no records were detected. Check the header row and SR NO values.');
+}
+if(!rows.length)throw new Error("Excel opened, but no data rows were imported. Please check that category sheets contain SR NO and DATE.");
 qualityIssues=issues;
-staged.advancedRows=advancedRows;
-return staged;
+rows.advancedRows=analysisRows;
+console.info("[KNEST IMPORT]",{file:file.name,sheets:categorySheets.map(x=>x.name),records:rows.length,analysisRecords:analysisRows.length,issues:issues.length});
+return rows;
 }
 $("graphButton").addEventListener("click",()=>{if(!data.length){alert("Please upload the PDI Excel file first.");return}$("graphsView").hidden=false;$("results").hidden=true;$("empty").hidden=true;$("graphsView").scrollIntoView({behavior:"smooth",block:"start"});renderUnitQualityGraphs(filtered());renderGraphExplorer(filtered(),"pareto")});
 $("backFromGraphs").addEventListener("click",()=>{ $("graphsView").hidden=true;render();window.scrollTo({top:0,behavior:"smooth"})});
