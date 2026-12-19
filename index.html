@@ -270,36 +270,39 @@ $("unitExport").onclick=()=>{let a=filtered(),rows=group(a,r=>r.unit).map(([unit
 $("template").onclick=()=>{let w=XLSX.utils.book_new(),rows=[["DATE","MONTH","UNIT","LOCATION","OPERATION","REASON","QTY","ITEM","WIDTH","LENGTH","IPO","BARCODE","PROJECT"],["2026-04-04","2026-04-01","KN1","Inhouse","MILLING","MILLING MISS",1,"PLB",100,255,3587,36131851,"S26PROJECT"]];XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),"Rejection");XLSX.writeFile(w,"KNEST_Quality_Import_Template.xlsx")};
 render();
 </script>
-<!-- SIMPLE LOCAL LOGIN -->
+<!-- SIMPLE HTML/CSS LOGIN -->
 <style>
-#knestSimpleLogin{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:22px;background:radial-gradient(ellipse at 90% 0,#42121b 0,transparent 38%),#080b10;color:#f5f7fb;font-family:Inter,Segoe UI,Arial,sans-serif}
-.knest-simple-card{width:min(390px,100%);padding:30px;background:#121923;border:1px solid #2a3543;border-radius:16px;box-shadow:0 20px 70px #0009}
-.knest-simple-card h2{margin:0 0 8px;font-size:26px}.knest-simple-card p{color:#95a2b3;font-size:12px;line-height:1.6;margin:0 0 24px}
-.knest-simple-card label{display:block;margin:14px 0 7px;color:#c2ccd8;font-size:11px;font-weight:700}
-.knest-simple-card input{width:100%;height:45px;padding:0 12px;border:1px solid #354252;border-radius:8px;background:#080e16;color:#fff;font-size:14px}
-.knest-simple-card button{width:100%;height:46px;margin-top:20px;border:0;border-radius:8px;background:linear-gradient(120deg,#f04452,#a91628);color:white;font-weight:800}
-#knestSimpleMessage{min-height:18px;margin:12px 0 0;color:#ff9ba2;font-size:12px}
+#loginPage{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;background:#f2f2f2;color:#222;font-family:Arial,sans-serif}
+#loginBox{width:100%;max-width:320px;padding:25px;background:#fff;border:1px solid #ddd;border-radius:8px;box-shadow:0 4px 18px #00000012}
+#loginBox h2{margin:0 0 20px;text-align:center;font-size:22px}
+#loginBox label{display:block;margin:12px 0 6px;font-size:14px}
+#loginBox input{width:100%;height:40px;padding:8px 10px;border:1px solid #bbb;border-radius:4px;font-size:15px}
+#loginBox button{width:100%;height:42px;margin-top:18px;border:0;border-radius:4px;background:#222;color:#fff;font-size:15px;cursor:pointer}
+#loginMessage{min-height:18px;margin-top:10px;color:#c62828;font-size:13px;text-align:center}
 </style>
-<div id="knestSimpleLogin">
- <form class="knest-simple-card" id="knestSimpleForm">
-  <div style="color:#ff5963;font-size:10px;font-weight:800;letter-spacing:.2em">KNEST QUALITY ANALYTICS</div>
-  <h2>Welcome back</h2><p>Sign in to open the Quality Dashboard.</p>
-  <label for="knestSimpleId">Login ID</label><input id="knestSimpleId" autocomplete="username" required>
-  <label for="knestSimplePassword">Password</label><input id="knestSimplePassword" type="password" autocomplete="current-password" required>
-  <button type="submit">LOGIN</button><div id="knestSimpleMessage" role="status"></div>
+<div id="loginPage">
+ <form id="loginBox">
+  <h2>KNEST Login</h2>
+  <label for="loginId">Login ID</label>
+  <input id="loginId" type="text" autocomplete="username" required>
+  <label for="loginPassword">Password</label>
+  <input id="loginPassword" type="password" autocomplete="current-password" required>
+  <button type="submit">Login</button>
+  <div id="loginMessage" role="status"></div>
  </form>
 </div>
 <script>
 (function(){
- const gate=document.getElementById("knestSimpleLogin");
- document.getElementById("knestSimpleForm").addEventListener("submit",function(e){
-  e.preventDefault();
-  const id=document.getElementById("knestSimpleId").value.trim();
-  const pw=document.getElementById("knestSimplePassword").value;
-  if(id.toLowerCase()==="mr dk" && pw==="Knest123"){
-   gate.remove();document.body.style.overflow="";
+ const page=document.getElementById("loginPage");
+ document.getElementById("loginBox").addEventListener("submit",function(event){
+  event.preventDefault();
+  const id=document.getElementById("loginId").value.trim().toLowerCase();
+  const password=document.getElementById("loginPassword").value;
+  if(id==="mr dk" && password==="Knest123"){
+   page.remove();
+   document.body.style.overflow="";
   }else{
-   document.getElementById("knestSimpleMessage").textContent="Login ID or password is incorrect.";
+   document.getElementById("loginMessage").textContent="Wrong Login ID or Password";
   }
  });
  document.body.style.overflow="hidden";
