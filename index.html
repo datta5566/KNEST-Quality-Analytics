@@ -270,35 +270,28 @@ $("unitExport").onclick=()=>{let a=filtered(),rows=group(a,r=>r.unit).map(([unit
 $("template").onclick=()=>{let w=XLSX.utils.book_new(),rows=[["DATE","MONTH","UNIT","LOCATION","OPERATION","REASON","QTY","ITEM","WIDTH","LENGTH","IPO","BARCODE","PROJECT"],["2026-04-04","2026-04-01","KN1","Inhouse","MILLING","MILLING MISS",1,"PLB",100,255,3587,36131851,"S26PROJECT"]];XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),"Rejection");XLSX.writeFile(w,"KNEST_Quality_Import_Template.xlsx")};
 render();
 </script>
-<!-- KNEST_SUPABASE_AUTH_V1 -->
+<!-- KNEST_SERVER_AUTH_V1 -->
 <style>
 #knestAuthGate{position:fixed;inset:0;z-index:20000;display:flex;min-height:100vh;background:#070b11;color:#f5f7fb;font-family:Inter,Segoe UI,Arial,sans-serif}
 #knestAuthGate[hidden]{display:none!important}
 .knest-auth-left{flex:1;position:relative;display:flex;flex-direction:column;justify-content:center;padding:7vw;background:radial-gradient(ellipse at 25% 55%,#48121b 0,transparent 48%),linear-gradient(135deg,#101923,#080b10 72%);overflow:hidden}
 .knest-auth-left:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#080b1088,transparent),repeating-linear-gradient(135deg,transparent 0 42px,#ffffff05 43px 44px);pointer-events:none}
-.knest-auth-brand,.knest-auth-copy{position:relative;z-index:1}
-.knest-auth-brand{display:flex;align-items:center;gap:14px;margin-bottom:60px}
+.knest-auth-brand,.knest-auth-copy{position:relative;z-index:1}.knest-auth-brand{display:flex;align-items:center;gap:14px;margin-bottom:60px}
 .knest-auth-mark{width:54px;height:54px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,#ff5963,#8e1422);font-size:27px;font-weight:900;box-shadow:0 12px 35px #d51e3444}
 .knest-auth-brand b{letter-spacing:.16em;font-size:17px}.knest-auth-brand small{display:block;color:#9ca9b9;font-size:10px;letter-spacing:.2em;margin-top:6px}
-.knest-auth-kicker{color:#ff5963;font-size:11px;font-weight:800;letter-spacing:.24em}
-.knest-auth-copy h1{font-size:clamp(34px,5vw,62px);line-height:1.05;margin:17px 0;color:#fff;max-width:650px}
-.knest-auth-copy p{font-size:14px;line-height:1.8;color:#aab6c5;max-width:520px}
-.knest-auth-pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
+.knest-auth-kicker{color:#ff5963;font-size:11px;font-weight:800;letter-spacing:.24em}.knest-auth-copy h1{font-size:clamp(34px,5vw,62px);line-height:1.05;margin:17px 0;color:#fff;max-width:650px}
+.knest-auth-copy p{font-size:14px;line-height:1.8;color:#aab6c5;max-width:520px}.knest-auth-pills{display:flex;gap:10px;flex-wrap:wrap;margin-top:28px}
 .knest-auth-pills span{border:1px solid #354252;background:#111a25;padding:9px 13px;border-radius:7px;font-size:10px;color:#d4dce6}
 .knest-auth-right{width:min(490px,43%);min-width:360px;display:flex;align-items:center;justify-content:center;padding:38px;background:linear-gradient(145deg,#121a25,#0b1018);border-left:1px solid #293544}
-.knest-auth-card{width:100%;max-width:360px}
-.knest-auth-card .eyeline{font-size:10px;color:#ff5963;font-weight:800;letter-spacing:.2em}
+.knest-auth-card{width:100%;max-width:360px}.knest-auth-card .eyeline{font-size:10px;color:#ff5963;font-weight:800;letter-spacing:.2em}
 .knest-auth-card h2{font-size:29px;margin:12px 0 8px}.knest-auth-card .intro{font-size:12px;color:#9eabbc;line-height:1.6;margin:0 0 28px}
 .knest-auth-field{margin:0 0 17px}.knest-auth-field label{display:block;color:#c2ccd8;font-size:11px;font-weight:700;margin-bottom:8px}
 .knest-auth-field input{width:100%;height:46px;padding:0 13px;border:1px solid #354252;border-radius:8px;background:#080e16;color:#fff;font-size:13px;outline:none}
 .knest-auth-field input:focus{border-color:#f04452;box-shadow:0 0 0 3px #f0445220}
 .knest-auth-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 22px;font-size:11px;color:#aab6c5}
-.knest-auth-row a{color:#ff6972;text-decoration:none;cursor:pointer}
 .knest-auth-submit{width:100%;height:47px;border:0;border-radius:8px;background:linear-gradient(120deg,#f04452,#a91628);color:white;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 10px 25px #c61c3033}
-.knest-auth-submit:disabled{opacity:.65;cursor:wait}
-#knestAuthMessage{min-height:18px;margin:14px 0 0;font-size:11px;line-height:1.5;color:#ff9ba2}
+.knest-auth-submit:disabled{opacity:.65;cursor:wait}#knestAuthMessage{min-height:18px;margin:14px 0 0;font-size:11px;line-height:1.5;color:#ff9ba2}
 .knest-auth-foot{margin-top:30px;padding-top:18px;border-top:1px solid #283443;color:#6f7e90;font-size:9px;letter-spacing:.08em;text-align:center}
-#knestLogoutButton{display:none}
 @media(max-width:760px){#knestAuthGate{overflow:auto}.knest-auth-left{display:none}.knest-auth-right{width:100%;min-width:0;min-height:100vh;padding:28px 22px;border:0;background:radial-gradient(ellipse at 90% 0,#42121b 0,transparent 38%),#0b1018}.knest-auth-card{max-width:420px}.knest-auth-card h2{font-size:27px}}
 </style>
 <div id="knestAuthGate">
@@ -307,57 +300,52 @@ render();
   <div class="knest-auth-copy"><div class="knest-auth-kicker">MANUFACTURING PERFORMANCE INTELLIGENCE</div><h1>Quality. Control.<br>Performance.</h1><p>One command centre for manufacturing quality — monitor PDI, rejection, rework, groove and site rejection performance with clear, actionable insights.</p><div class="knest-auth-pills"><span>PDI MONITORING</span><span>REJECTION ANALYSIS</span><span>REWORK TRACKING</span><span>GROOVE QUALITY</span></div></div>
  </section>
  <section class="knest-auth-right"><div class="knest-auth-card">
-  <div class="eyeline">SECURE ACCESS</div><h2>Welcome back</h2><p class="intro">Sign in with your authorized KNEST account to continue to the Quality Analytics Dashboard.</p>
+  <div class="eyeline">SECURE ACCESS</div><h2>Welcome back</h2><p class="intro">Sign in with your authorized KNEST employee account to open Quality Analytics.</p>
   <form id="knestLoginForm">
-   <div class="knest-auth-field"><label for="knestLoginEmail">Employee Email ID</label><input id="knestLoginEmail" type="email" autocomplete="username" placeholder="name@company.com" required></div>
-   <div class="knest-auth-field"><label for="knestLoginPassword">Password</label><input id="knestLoginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="6"></div>
-   <div class="knest-auth-row"><span>Protected by Supabase Auth</span><a href="#" id="knestForgotPassword">Forgot Password?</a></div>
+   <div class="knest-auth-field"><label for="knestLoginId">Employee Login ID</label><input id="knestLoginId" type="text" autocomplete="username" placeholder="Enter employee ID" required maxlength="80"></div>
+   <div class="knest-auth-field"><label for="knestLoginPassword">Password</label><input id="knestLoginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="10" maxlength="256"></div>
+   <div class="knest-auth-row"><span>Server-verified access · 2-hour session</span></div>
    <button class="knest-auth-submit" id="knestLoginSubmit" type="submit">Sign In Securely</button>
    <p id="knestAuthMessage" role="status" aria-live="polite"></p>
   </form>
   <div class="knest-auth-foot">KNEST QUALITY ANALYTICS · AUTHORIZED PERSONNEL ONLY</div>
  </div></section>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
- const SUPABASE_URL="https://glqhujsuypwzjatvbpfq.supabase.co";
- const SUPABASE_PUBLISHABLE_KEY="sb_publishable_k8uFcdb5dz0SrRhSfTbRhg_ANdipvqT";
- const gate=document.getElementById("knestAuthGate");
- const form=document.getElementById("knestLoginForm");
- const email=document.getElementById("knestLoginEmail");
- const password=document.getElementById("knestLoginPassword");
- const submit=document.getElementById("knestLoginSubmit");
- const message=document.getElementById("knestAuthMessage");
- const forgot=document.getElementById("knestForgotPassword");
+ const API_BASE=String(window.KNEST_AUTH_API_BASE||"").replace(/\\/$/,"");
+ const gate=document.getElementById("knestAuthGate"),form=document.getElementById("knestLoginForm");
+ const loginId=document.getElementById("knestLoginId"),password=document.getElementById("knestLoginPassword");
+ const submit=document.getElementById("knestLoginSubmit"),message=document.getElementById("knestAuthMessage");
+ let authToken="",expiryTimer=null;
  const say=(text,ok)=>{message.textContent=text;message.style.color=ok?"#55d6a0":"#ff9ba2"};
- if(!window.supabase||!window.supabase.createClient){say("Secure login library could not load. Please refresh and try again.");return}
- const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
- window.knestAuthClient=client;
- function showSession(session){
-  const signedIn=!!session;
-  gate.hidden=signedIn;
-  document.body.style.overflow=signedIn?"":"hidden";
+ function showSession(signedIn){
+  gate.hidden=!!signedIn;document.body.style.overflow=signedIn?"":"hidden";
   let logout=document.getElementById("knestLogoutButton");
   if(signedIn){
    if(!logout){logout=document.createElement("button");logout.id="knestLogoutButton";logout.textContent="Sign Out";logout.className="primary";logout.type="button";const actions=document.querySelector("header .actions");if(actions)actions.appendChild(logout)}
-   logout.style.display="inline-flex";
-   logout.onclick=async()=>{logout.disabled=true;const {error}=await client.auth.signOut({scope:"local"});if(error){alert(error.message);logout.disabled=false}}
+   logout.style.display="inline-flex";logout.onclick=()=>{authToken="";clearTimeout(expiryTimer);showSession(false);say("You have been signed out.",true);password.value=""};
   }else if(logout){logout.style.display="none"}
  }
- client.auth.getSession().then(({data,error})=>{if(error){say("Unable to verify session. Please refresh.");return}showSession(data.session)});
- client.auth.onAuthStateChange((event,session)=>{showSession(session)});
+ if(!API_BASE||/YOUR-RENDER-SERVICE/i.test(API_BASE)){
+  say("Backend setup pending. Deploy the auth API on Render, then add its HTTPS URL as KNEST_AUTH_API_BASE.");
+ }else{
+  fetch(API_BASE+"/health").then(r=>r.ok?r.json():Promise.reject()).then(s=>{if(!s.configured)say("Authentication server is online but administrator credentials are not configured.");else say("Secure login service is ready.",true)}).catch(()=>say("Cannot reach the login server. Check the Render service URL and status."));
+ }
  form.addEventListener("submit",async e=>{
-  e.preventDefault();say("");submit.disabled=true;submit.textContent="Verifying...";
-  try{const {data,error}=await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});if(error)throw error;if(!data.session)throw new Error("Sign-in did not create a session.");say("Login successful. Opening dashboard...",true);showSession(data.session)}
-  catch(err){say(err.message||"Sign-in failed. Check your email and password.")}
+  e.preventDefault();
+  if(!API_BASE){say("Login is not active yet. The Render backend URL must be configured first.");return}
+  submit.disabled=true;submit.textContent="Verifying...";say("");
+  try{
+   const response=await fetch(API_BASE+"/api/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:loginId.value.trim(),password:password.value})});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok||!result.ok)throw new Error(result.message||"Login failed. Please try again.");
+   authToken=result.token;password.value="";showSession(true);say("Login successful. Dashboard unlocked.",true);
+   clearTimeout(expiryTimer);expiryTimer=setTimeout(()=>{authToken="";showSession(false);say("Session expired. Please sign in again.")},Math.max(60,Number(result.expiresIn)||7200)*1000);
+  }catch(err){say(err.message||"Unable to sign in. Check your details and connection.")}
   finally{submit.disabled=false;submit.textContent="Sign In Securely"}
  });
- forgot.addEventListener("click",async e=>{
-  e.preventDefault();const address=email.value.trim();if(!address){say("Please enter your email address first.");email.focus();return}
-  forgot.textContent="Sending...";const {error}=await client.auth.resetPasswordForEmail(address,{redirectTo:window.location.origin+window.location.pathname});
-  say(error?error.message:"If this email is registered, a password reset link will be sent.",!error);forgot.textContent="Forgot Password?";
- });
+ window.knestAuth={getToken:()=>authToken,signOut:()=>{authToken="";clearTimeout(expiryTimer);showSession(false)}};
  document.body.style.overflow="hidden";
 })();
 </script>
