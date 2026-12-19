@@ -270,6 +270,7 @@ $("unitExport").onclick=()=>{let a=filtered(),rows=group(a,r=>r.unit).map(([unit
 $("template").onclick=()=>{let w=XLSX.utils.book_new(),rows=[["DATE","MONTH","UNIT","LOCATION","OPERATION","REASON","QTY","ITEM","WIDTH","LENGTH","IPO","BARCODE","PROJECT"],["2026-04-04","2026-04-01","KN1","Inhouse","MILLING","MILLING MISS",1,"PLB",100,255,3587,36131851,"S26PROJECT"]];XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),"Rejection");XLSX.writeFile(w,"KNEST_Quality_Import_Template.xlsx")};
 render();
 </script>
+<script src="./auth-config.js"></script>
 <!-- KNEST_SERVER_AUTH_V1 -->
 <style>
 #knestAuthGate{position:fixed;inset:0;z-index:20000;display:flex;min-height:100vh;background:#070b11;color:#f5f7fb;font-family:Inter,Segoe UI,Arial,sans-serif}
